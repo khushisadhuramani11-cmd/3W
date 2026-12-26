@@ -18,14 +18,33 @@ export default function FeedPage({ onNotify }) {
   const navigate = useNavigate();
 
   const feed = useInfiniteQuery({
-    queryKey: ['posts', sort],
-    queryFn: ({ pageParam }) => api.get('/posts', { params: { sort, limit: 10, ...(pageParam ? { cursor: pageParam } : {}) } }).then((r) => r.data),
+    queryKey: ['posts', sort, user?._id || 'anonymous'],
+    queryFn: ({ pageParam }) => api.get('/posts', { params: { sort, limit: 10, ...(pageParam ? { cursor: pageParam } : {}) } }).then((response) => response.data),
     initialPageParam: null,
     getNextPageParam: (lastPage) => lastPage.data?.hasMore ? lastPage.data.nextCursor : undefined,
   });
 
   const posts = feed.data?.pages.flatMap((page) => page.data?.posts || []) || [];
   const openCreate = () => user ? setCreateOpen(true) : navigate('/login', { state: { protectedAction: true } });
+  const changeSort = (value) => {
+    if (value === 'following' && !user) return navigate('/login', { state: { protectedAction: true } });
+    setSort(value);
+  };
 
-  return <><AppHeader/><Box component="main" sx={{ pb: 10 }}><Container maxWidth="md" sx={{ px: { xs: 0, sm: 2 } }}><Box sx={{ pt: { xs: 1.5, sm: 2.5 } }}><FeedFilters value={sort} onChange={(value) => setSort(value)}/><Box sx={{ px: { xs: 1.5, sm: 0 } }}>{feed.isLoading ? <LoadingSkeleton/> : feed.isError ? <ErrorState onRetry={() => feed.refetch()}/> : posts.length === 0 ? <EmptyState/> : posts.map((post) => <PostCard key={post._id} post={post} onNotify={onNotify}/>)}</Box><LoadMore loading={feed.isFetchingNextPage} hasMore={!!feed.hasNextPage} onLoad={() => feed.fetchNextPage()}/></Box></Container></Box><Fab aria-label="Create post" color="primary" onClick={openCreate} sx={{ position: 'fixed', right: { xs: 20, sm: 32 }, bottom: { xs: 76, sm: 32 }, width: 56, height: 56 }}><Add/></Fab><CreatePostDialog open={createOpen} onClose={() => setCreateOpen(false)} onNotify={onNotify}/></>;
+  return <>
+    <AppHeader/>
+    <Box component="main" sx={{ pb: '72px' }}>
+      <Container maxWidth="md" disableGutters sx={{ maxWidth: { xs: '100%', md: '760px' } }}>
+        <Box sx={{ pt: { xs: '12px', sm: '18px' } }}>
+          <FeedFilters value={sort} onChange={changeSort}/>
+          <Box sx={{ px: { xs: '10px', sm: '12px' } }}>
+            {feed.isLoading ? <LoadingSkeleton/> : feed.isError ? <ErrorState onRetry={() => feed.refetch()}/> : posts.length === 0 ? sort === 'following' ? <EmptyState /> : <EmptyState/> : posts.map((post) => <PostCard key={post._id} post={post} onNotify={onNotify}/>)}
+          </Box>
+          <LoadMore loading={feed.isFetchingNextPage} hasMore={!!feed.hasNextPage} onLoad={() => feed.fetchNextPage()}/>
+        </Box>
+      </Container>
+    </Box>
+    <Fab aria-label="Create post" onClick={openCreate} sx={{ position: 'fixed', right: { xs: '16px', sm: '24px' }, bottom: { xs: '20px', sm: '24px' }, width: '50px', height: '50px', bgcolor: 'background.paper', color: 'primary.main', border: '1px solid', borderColor: 'primary.main', boxShadow: 'none', '&:hover': { bgcolor: 'background.paper' } }}><Add/></Fab>
+    <CreatePostDialog open={createOpen} onClose={() => setCreateOpen(false)} onNotify={onNotify}/>
+  </>;
 }

@@ -101,4 +101,29 @@ describe('authentication and posts', () => {
     const ids = [...first.body.data.posts, ...second.body.data.posts].map((p) => p._id);
     expect(new Set(ids).size).toBe(15);
   });
+
+  it('supports follow, unfollow, and the following feed', async () => {
+    const alice = await signup('alice');
+    const bob = await signup('bob');
+    const bobId = bob.response.body.data.user._id;
+
+    const selfFollow = await request(app).put(`/api/users/${alice.response.body.data.user._id}/follow`).set('Authorization', `Bearer ${alice.token}`);
+    expect(selfFollow.status).toBe(400);
+
+    const follow = await request(app).put(`/api/users/${bobId}/follow`).set('Authorization', `Bearer ${alice.token}`);
+    expect(follow.status).toBe(200);
+    expect(follow.body.data.following).toBe(true);
+
+    await request(app).post('/api/posts').set('Authorization', `Bearer ${bob.token}`).field('text', 'Bob following-feed post');
+    const followingFeed = await request(app).get('/api/posts?sort=following&limit=10').set('Authorization', `Bearer ${alice.token}`);
+    expect(followingFeed.status).toBe(200);
+    expect(followingFeed.body.data.posts).toHaveLength(1);
+
+    const unfollow = await request(app).delete(`/api/users/${bobId}/follow`).set('Authorization', `Bearer ${alice.token}`);
+    expect(unfollow.status).toBe(200);
+    expect(unfollow.body.data.following).toBe(false);
+
+    const emptyFollowingFeed = await request(app).get('/api/posts?sort=following&limit=10').set('Authorization', `Bearer ${alice.token}`);
+    expect(emptyFollowingFeed.body.data.posts).toHaveLength(0);
+  });
 });

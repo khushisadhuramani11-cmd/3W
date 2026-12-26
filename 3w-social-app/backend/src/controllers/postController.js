@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const { body, param } = require('express-validator');
 const Post = require('../models/Post');
+const User = require('../models/User');
 const AppError = require('../utils/AppError');
 const { success } = require('../utils/response');
 const { uploadImage, deleteImage } = require('../services/uploadService');
@@ -15,38 +16,67 @@ function encodeCursor(post, sort) {
 }
 
 function decodeCursor(cursor) {
-  try { return JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')); } catch { throw new AppError('Invalid pagination cursor', 400); }
+  if (typeof cursor !== 'string' || cursor.length > 2000) throw new AppError('Invalid pagination cursor', 400);
+  try {
+    const decoded = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+    if (!mongoose.isValidObjectId(decoded.id) || Number.isNaN(new Date(decoded.createdAt).getTime())) throw new Error();
+    if (typeof decoded.count !== 'number' && decoded.count !== null) throw new Error();
+    return decoded;
+  } catch { throw new AppError('Invalid pagination cursor', 400); }
 }
 
 async function listPosts(req, res, next) {
   try {
-    const sort = ['latest', 'most-liked', 'most-commented'].includes(req.query.sort) ? req.query.sort : 'latest';
+    const sort = ['latest', 'following', 'most-liked', 'most-commented'].includes(req.query.sort) ? req.query.sort : 'latest';
+    if (sort === 'following' && !req.user) throw new AppError('Authentication required', 401);
     const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
     let filter = {};
-    let sortSpec;
+
+    if (sort === 'following') {
+      const currentUser = await User.findById(req.user._id).select('following').lean();
+      filter.authorId = { $in: currentUser?.following || [] };
+    }
 
     if (req.query.cursor) {
       const cursor = decodeCursor(req.query.cursor);
-      if (sort === 'latest') {
+      if (sort === 'following' || sort === 'latest') {
         const cDate = new Date(cursor.createdAt);
-        filter = { $or: [{ createdAt: { $lt: cDate } }, { createdAt: cDate, _id: { $lt: new mongoose.Types.ObjectId(cursor.id) } }] };
+        filter.$or = [{ createdAt: { $lt: cDate } }, { createdAt: cDate, _id: { $lt: new mongoose.Types.ObjectId(cursor.id) } }];
       } else {
         const countKey = sort === 'most-liked' ? 'likesCount' : 'commentsCount';
         const cCount = cursor.count;
-        filter = { $or: [{ [countKey]: { $lt: cCount } }, { [countKey]: cCount, createdAt: { $lt: new Date(cursor.createdAt) } }, { [countKey]: cCount, createdAt: new Date(cursor.createdAt), _id: { $lt: new mongoose.Types.ObjectId(cursor.id) } }] };
+        filter.$or = [{ [countKey]: { $lt: cCount } }, { [countKey]: cCount, createdAt: { $lt: new Date(cursor.createdAt) } }, { [countKey]: cCount, createdAt: new Date(cursor.createdAt), _id: { $lt: new mongoose.Types.ObjectId(cursor.id) } }];
       }
     }
 
-    if (sort === 'latest') sortSpec = { createdAt: -1, _id: -1 };
+    let sortSpec;
     if (sort === 'most-liked') sortSpec = { likesCount: -1, createdAt: -1, _id: -1 };
-    if (sort === 'most-commented') sortSpec = { commentsCount: -1, createdAt: -1, _id: -1 };
+    else if (sort === 'most-commented') sortSpec = { commentsCount: -1, createdAt: -1, _id: -1 };
+    else sortSpec = { createdAt: -1, _id: -1 };
 
-    const posts = await Post.find(filter).sort(sortSpec).limit(limit + 1).lean();
+    const posts = await Post.find(filter).select('_id authorId username text imageUrl likesCount commentsCount likes createdAt updatedAt').sort(sortSpec).limit(limit + 1).lean();
     const hasMore = posts.length > limit;
     const page = hasMore ? posts.slice(0, limit) : posts;
     const nextCursor = hasMore ? encodeCursor(page[page.length - 1], sort) : null;
     const userId = req.user?._id?.toString();
-    const data = page.map((post) => ({ ...post, likedByMe: userId ? post.likes.some((like) => like.userId.toString() === userId) : false }));
+    let followingIds = [];
+    if (req.user) {
+      const currentUser = await User.findById(req.user._id).select('following').lean();
+      followingIds = (currentUser?.following || []).map((id) => id.toString());
+    }
+    const data = page.map((post) => ({
+      _id: post._id,
+      authorId: post.authorId,
+      username: post.username,
+      text: post.text,
+      imageUrl: post.imageUrl,
+      likesCount: post.likesCount,
+      commentsCount: post.commentsCount,
+      createdAt: post.createdAt,
+      updatedAt: post.updatedAt,
+      likedByMe: userId ? post.likes?.some((like) => like.userId.toString() === userId) : false,
+      followingByMe: followingIds.includes(post.authorId.toString()),
+    }));
     success(res, 'Posts fetched', { posts: data, nextCursor, hasMore });
   } catch (err) { next(err); }
 }
@@ -117,8 +147,9 @@ async function getComments(req, res, next) {
     const post = await Post.findById(req.params.id).select('comments commentsCount').lean();
     if (!post) throw new AppError('Post not found', 404);
     const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100);
-    const comments = [...post.comments].reverse().slice(0, limit);
-    success(res, 'Comments fetched', { comments, count: post.commentsCount });
+    const skip = Math.min(Math.max(Number(req.query.skip) || 0, 0), 1000);
+    const comments = [...post.comments].reverse().slice(skip, skip + limit);
+    success(res, 'Comments fetched', { comments, count: post.commentsCount, hasMore: skip + limit < post.commentsCount, nextSkip: skip + limit });
   } catch (err) { next(err); }
 }
 

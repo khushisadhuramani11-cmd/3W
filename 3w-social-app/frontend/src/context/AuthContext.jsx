@@ -1,9 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../services/api';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem('3w_user')); } catch { return null; }
   });
@@ -19,18 +21,21 @@ export function AuthProvider({ children }) {
       sessionStorage.removeItem('3w_token');
       sessionStorage.removeItem('3w_user');
       setUser(null);
+      queryClient.clear();
     }).finally(() => setLoading(false));
-  }, []);
+  }, [queryClient]);
 
   const authenticate = (payload) => {
     sessionStorage.setItem('3w_token', payload.token);
     sessionStorage.setItem('3w_user', JSON.stringify(payload.user));
     setUser(payload.user);
   };
+
   const logout = () => {
     sessionStorage.removeItem('3w_token');
     sessionStorage.removeItem('3w_user');
     setUser(null);
+    queryClient.clear();
   };
 
   const value = useMemo(() => ({ user, loading, authenticate, logout }), [user, loading]);

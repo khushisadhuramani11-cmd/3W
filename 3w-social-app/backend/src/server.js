@@ -2,7 +2,6 @@ require('dotenv').config();
 const app = require('./app');
 const { validateEnv } = require('./config/env');
 const { connectDatabase, disconnectDatabase } = require('./config/database');
-const { MongoMemoryServer } = require('mongodb-memory-server');
 
 validateEnv();
 const port = process.env.PORT || 5000;
@@ -11,7 +10,9 @@ let memoryServer;
 
 async function start() {
   let mongoUri = process.env.MONGODB_URI;
-  if (!mongoUri && process.env.NODE_ENV !== 'production') {
+  if (!mongoUri) {
+    if (process.env.NODE_ENV === 'production') throw new Error('MONGODB_URI is required in production');
+    const { MongoMemoryServer } = require('mongodb-memory-server');
     memoryServer = await MongoMemoryServer.create();
     mongoUri = memoryServer.getUri();
     console.log('Using an in-memory MongoDB for local development');

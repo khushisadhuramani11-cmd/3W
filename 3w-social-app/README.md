@@ -5,11 +5,12 @@ A mobile-first full-stack social posting application created for the 3W Full Sta
 ## Features
 
 - Signup and login with validated inputs and bcrypt password hashing
-- Public feed with latest, most-liked, and most-commented sorting
+- Public feed with latest, following, most-liked, and most-commented sorting
 - Text-only, image-only, and combined posts
 - Cloudinary image uploads with Multer memory storage
 - Real likes and embedded comments
-- Optimistic like and comment interactions
+- Follow and unfollow relationships stored atomically on User documents
+- Optimistic like, comment, and follow interactions
 - Cursor-based pagination
 - Mobile comment drawer and responsive desktop dialogs
 - Dark and light themes with persisted preference
@@ -25,15 +26,16 @@ A mobile-first full-stack social posting application created for the 3W Full Sta
 
 ## Two-Collection Requirement
 
-The application defines exactly two Mongoose application models: `User` and `Post`. Likes and comments are embedded arrays inside the `Post` document. There are no likes, comments, or session collections. Mongoose therefore creates only the `users` and `posts` application collections.
+The application defines exactly two Mongoose application models: `User` and `Post`. Likes and comments are embedded arrays inside the `Post` document. Follow relationships are ObjectIds stored in the `following` array on `User`. There are no likes, comments, followers, or session collections. Mongoose creates only the `users` and `posts` application collections.
 
 ## Database Schema
 
 ### users
 
-- `_id`, `username`, `email`, `passwordHash`, `createdAt`, `updatedAt`
+- `_id`, `username`, `email`, `passwordHash`, `following`, `createdAt`, `updatedAt`
 - Unique indexes on normalized email and username
-- Password hashes are never returned by API responses
+- `following` is an array of referenced User ObjectIds
+- Password hashes and email addresses are not exposed in public API responses
 
 ### posts
 
@@ -57,11 +59,16 @@ The application defines exactly two Mongoose application models: `User` and `Pos
 | GET | `/api/posts/:id/comments` | No |
 | POST | `/api/posts/:id/comments` | Yes |
 | GET | `/api/health` | No |
+| PUT | `/api/users/:id/follow` | Yes |
+| DELETE | `/api/users/:id/follow` | Yes |
+| GET | `/api/users/:id/followers` | No |
+| GET | `/api/users/:id/following` | No |
 
 Feed examples:
 
 ```text
 GET /api/posts?sort=latest&limit=10
+GET /api/posts?sort=following&limit=10
 GET /api/posts?sort=most-liked&limit=10
 GET /api/posts?sort=most-commented&limit=10
 GET /api/posts?sort=latest&limit=10&cursor=<cursor>
