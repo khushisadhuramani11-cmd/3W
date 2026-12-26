@@ -3,5 +3,14 @@ import UserAvatar from '../common/UserAvatar';
 import { relativeTime } from '../../utils/format';
 
 export default function CommentItem({ comment }) {
-  return <Box display="flex" gap={1.25} mb={2}><UserAvatar username={comment.username} size={36}/><Box minWidth={0}><Typography component="span" fontWeight={800} mr={1}>{comment.username}</Typography><Typography component="span" variant="caption" color="text.secondary">{relativeTime(comment.createdAt)}</Typography><Typography sx={{ whiteSpace: 'pre-wrap', mt: 0.25, overflowWrap: 'anywhere' }}>{comment.text}</Typography></Box></Box>;
+  return <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: '12px', mb: '18px', minWidth: 0 }}>
+    <UserAvatar username={comment.username} avatarUrl={comment.avatarUrl} size={36}/>
+    <Box sx={{ minWidth: 0, flex: 1 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: '8px', rowGap: '2px' }}>
+        <Typography component="span" variant="username" sx={{ overflowWrap: 'anywhere' }}>{comment.username}</Typography>
+        <Typography component="time" variant="timestamp" color="text.secondary" dateTime={comment.createdAt}>{relativeTime(comment.createdAt)}</Typography>
+      </Box>
+      <Typography variant="postContent" sx={{ whiteSpace: 'pre-wrap', mt: '4px', overflowWrap: 'anywhere' }}>{comment.text}</Typography>
+    </Box>
+  </Box>;
 }

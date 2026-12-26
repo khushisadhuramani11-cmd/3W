@@ -152,7 +152,11 @@ async function getComments(req, res, next) {
     if (!post) throw new AppError('Post not found', 404);
     const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100);
     const skip = Math.min(Math.max(Number(req.query.skip) || 0, 0), 1000);
-    const comments = [...post.comments].reverse().slice(skip, skip + limit);
+    const page = [...post.comments].reverse().slice(skip, skip + limit);
+    const authorIds = [...new Set(page.map((comment) => comment.userId?.toString()).filter(Boolean))];
+    const authors = authorIds.length ? await User.find({ _id: { $in: authorIds } }).select('_id avatarUrl').lean() : [];
+    const avatarByAuthor = new Map(authors.map((author) => [author._id.toString(), author.avatarUrl || '']));
+    const comments = page.map((comment) => ({ ...comment, avatarUrl: avatarByAuthor.get(comment.userId?.toString()) || comment.avatarUrl || '' }));
     success(res, 'Comments fetched', { comments, count: post.commentsCount, hasMore: skip + limit < post.commentsCount, nextSkip: skip + limit });
   } catch (err) { next(err); }
 }
@@ -162,7 +166,7 @@ async function addComment(req, res, next) {
     const text = req.body.text?.trim();
     if (!text) throw new AppError('Comment cannot be empty', 400);
     if (text.length > 500) throw new AppError('Comment cannot exceed 500 characters', 400);
-    const comment = { _id: new mongoose.Types.ObjectId(), userId: req.user._id, username: req.user.username, text, createdAt: new Date() };
+    const comment = { _id: new mongoose.Types.ObjectId(), userId: req.user._id, username: req.user.username, avatarUrl: req.user.avatarUrl || '', text, createdAt: new Date() };
     const post = await Post.findOneAndUpdate({ _id: req.params.id }, { $push: { comments: comment }, $inc: { commentsCount: 1 } }, { new: true });
     if (!post) throw new AppError('Post not found', 404);
     success(res, 'Comment added', { comment, commentsCount: post.commentsCount }, 201);
