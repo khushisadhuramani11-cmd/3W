@@ -44,7 +44,7 @@ async function searchUsers(req, res, next) {
 
     const users = await User.find(filter)
       .collation({ locale: 'en', strength: 2 })
-      .select('_id username avatarUrl')
+      .select('_id username avatarUrl bio')
       .sort({ username: 1, _id: 1 })
       .limit(limit + 1)
       .lean();
@@ -61,6 +61,7 @@ async function searchUsers(req, res, next) {
       _id: item._id,
       username: item.username,
       avatarUrl: item.avatarUrl || '',
+      bio: item.bio || '',
       following: followingIds.includes(item._id.toString()),
     }));
 

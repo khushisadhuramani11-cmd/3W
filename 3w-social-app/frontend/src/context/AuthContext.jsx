@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../services/api';
 
@@ -25,20 +25,27 @@ export function AuthProvider({ children }) {
     }).finally(() => setLoading(false));
   }, [queryClient]);
 
-  const authenticate = (payload) => {
+  const authenticate = useCallback((payload) => {
     sessionStorage.setItem('3w_token', payload.token);
     sessionStorage.setItem('3w_user', JSON.stringify(payload.user));
     setUser(payload.user);
-  };
+  }, []);
 
-  const logout = () => {
+  const logout = useCallback(() => {
     sessionStorage.removeItem('3w_token');
     sessionStorage.removeItem('3w_user');
     setUser(null);
     queryClient.clear();
-  };
+  }, [queryClient]);
 
-  const value = useMemo(() => ({ user, loading, authenticate, logout }), [user, loading]);
+  const updateUser = useCallback((updates) => {
+    if (!user) return;
+    const updatedUser = { ...user, ...updates };
+    sessionStorage.setItem('3w_user', JSON.stringify(updatedUser));
+    setUser(updatedUser);
+  }, [user]);
+
+  const value = useMemo(() => ({ user, loading, authenticate, logout, updateUser }), [user, loading, authenticate, logout, updateUser]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
