@@ -33,5 +33,7 @@ postSchema.index({ createdAt: -1, _id: -1 });
 postSchema.index({ likesCount: -1, createdAt: -1, _id: -1 });
 postSchema.index({ commentsCount: -1, createdAt: -1, _id: -1 });
 postSchema.index({ 'likes.userId': 1 });
+postSchema.index({ authorId: 1, createdAt: -1, _id: -1 });
+postSchema.index({ text: 'text' });
 
 module.exports = mongoose.model('Post', postSchema);

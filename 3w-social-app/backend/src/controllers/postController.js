@@ -64,6 +64,9 @@ async function listPosts(req, res, next) {
       const currentUser = await User.findById(req.user._id).select('following').lean();
       followingIds = (currentUser?.following || []).map((id) => id.toString());
     }
+    const authorIds = [...new Set(page.map((post) => post.authorId.toString()))];
+    const authors = await User.find({ _id: { $in: authorIds } }).select('_id avatarUrl').lean();
+    const avatarByAuthor = new Map(authors.map((author) => [author._id.toString(), author.avatarUrl || '']));
     const data = page.map((post) => ({
       _id: post._id,
       authorId: post.authorId,
@@ -76,6 +79,7 @@ async function listPosts(req, res, next) {
       updatedAt: post.updatedAt,
       likedByMe: userId ? post.likes?.some((like) => like.userId.toString() === userId) : false,
       followingByMe: followingIds.includes(post.authorId.toString()),
+      authorAvatarUrl: avatarByAuthor.get(post.authorId.toString()) || '',
     }));
     success(res, 'Posts fetched', { posts: data, nextCursor, hasMore });
   } catch (err) { next(err); }

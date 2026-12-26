@@ -11,7 +11,7 @@ function validateImageContent(buffer) {
   }
 }
 
-async function uploadImage(buffer) {
+async function uploadImage(buffer, folder = '3w-social-posts') {
   if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
     const error = new Error('Cloudinary is not configured');
     error.statusCode = 503;
@@ -19,7 +19,7 @@ async function uploadImage(buffer) {
   }
   validateImageContent(buffer);
   return new Promise((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream({ folder: '3w-social-posts', resource_type: 'image' }, (error, result) => {
+    const stream = cloudinary.uploader.upload_stream({ folder, resource_type: 'image' }, (error, result) => {
       if (error) return reject(error);
       resolve({ imageUrl: result.secure_url, imagePublicId: result.public_id });
     });

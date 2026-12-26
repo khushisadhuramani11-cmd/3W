@@ -8,6 +8,6 @@ function avatarColor(username = '') {
   return palette[hash % palette.length];
 }
 
-export default function UserAvatar({ username, size = 44 }) {
-  return <Avatar sx={{ width: size, height: size, minWidth: size, bgcolor: avatarColor(username), color: '#FFFFFF', fontSize: size * 0.34, fontWeight: 900, border: '1px solid rgba(148,163,184,.28)' }}>{initials(username)}</Avatar>;
+export default function UserAvatar({ username, avatarUrl = '', size = 44 }) {
+  return <Avatar src={avatarUrl || undefined} sx={{ width: size, height: size, minWidth: size, bgcolor: avatarColor(username), color: '#FFFFFF', fontSize: size * 0.34, fontWeight: 900, border: '1px solid rgba(148,163,184,.28)' }}>{initials(username)}</Avatar>;
 }

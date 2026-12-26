@@ -10,6 +10,7 @@ A mobile-first full-stack social posting application created for the 3W Full Sta
 - Cloudinary image uploads with Multer memory storage
 - Real likes and embedded comments
 - Follow and unfollow relationships stored atomically on User documents
+- Responsive user profiles with bio, avatar, cover image, follower lists, and activity tabs
 - Optimistic like, comment, and follow interactions
 - Cursor-based pagination
 - Mobile comment drawer and responsive desktop dialogs
@@ -32,7 +33,7 @@ The application defines exactly two Mongoose application models: `User` and `Pos
 
 ### users
 
-- `_id`, `username`, `email`, `passwordHash`, `following`, `createdAt`, `updatedAt`
+- `_id`, `username`, `email`, `passwordHash`, `following`, `bio`, `avatarUrl`, `coverImageUrl`, `createdAt`, `updatedAt`
 - Unique indexes on normalized email and username
 - `following` is an array of referenced User ObjectIds
 - Password hashes and email addresses are not exposed in public API responses
@@ -63,6 +64,11 @@ The application defines exactly two Mongoose application models: `User` and `Pos
 | DELETE | `/api/users/:id/follow` | Yes |
 | GET | `/api/users/:id/followers` | No |
 | GET | `/api/users/:id/following` | No |
+| GET | `/api/users/:id/profile` | No |
+| PUT | `/api/users/:id/profile` | Yes |
+| GET | `/api/users/:id/activity/:tab` | No |
+| GET | `/api/search/users?q=keyword&limit=10&cursor=...` | No |
+| GET | `/api/search/posts?q=keyword&limit=10&cursor=...` | No |
 
 Feed examples:
 

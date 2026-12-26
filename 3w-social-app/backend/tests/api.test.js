@@ -126,4 +126,72 @@ describe('authentication and posts', () => {
     const emptyFollowingFeed = await request(app).get('/api/posts?sort=following&limit=10').set('Authorization', `Bearer ${alice.token}`);
     expect(emptyFollowingFeed.body.data.posts).toHaveLength(0);
   });
+
+  it('supports profile editing, activity tabs, and profile lists', async () => {
+    const alice = await signup('alice');
+    const bob = await signup('bob');
+    const bobId = bob.response.body.data.user._id;
+
+    const publicProfile = await request(app).get(`/api/users/${bobId}/profile`);
+    expect(publicProfile.status).toBe(200);
+    expect(publicProfile.body.data.user.username).toBe('bob');
+
+    const edit = await request(app).put(`/api/users/${bobId}/profile`).set('Authorization', `Bearer ${bob.token}`).field('bio', 'Building thoughtful communities');
+    expect(edit.status).toBe(200);
+    expect(edit.body.data.user.bio).toBe('Building thoughtful communities');
+
+    const post = await request(app).post('/api/posts').set('Authorization', `Bearer ${bob.token}`).field('text', 'Profile activity post');
+    const postId = post.body.data.post._id;
+
+    await request(app).put(`/api/posts/${postId}/like`).set('Authorization', `Bearer ${alice.token}`);
+    await request(app).post(`/api/posts/${postId}/comments`).set('Authorization', `Bearer ${alice.token}`).send({ text: 'Profile comment' });
+    await request(app).put(`/api/users/${bobId}/follow`).set('Authorization', `Bearer ${alice.token}`);
+
+    const postsTab = await request(app).get(`/api/users/${bobId}/activity/posts`);
+    expect(postsTab.status).toBe(200);
+    expect(postsTab.body.data.posts).toHaveLength(1);
+
+    const likedTab = await request(app).get(`/api/users/${alice.response.body.data.user._id}/activity/liked`);
+    expect(likedTab.status).toBe(200);
+    expect(likedTab.body.data.posts).toHaveLength(1);
+
+    const commentedTab = await request(app).get(`/api/users/${alice.response.body.data.user._id}/activity/commented`);
+    expect(commentedTab.status).toBe(200);
+    expect(commentedTab.body.data.posts).toHaveLength(1);
+
+    const followers = await request(app).get(`/api/users/${bobId}/followers`);
+    expect(followers.status).toBe(200);
+    expect(followers.body.data.users[0].username).toBe('alice');
+
+    const following = await request(app).get(`/api/users/${alice.response.body.data.user._id}/following`);
+    expect(following.status).toBe(200);
+    expect(following.body.data.users[0].username).toBe('bob');
+  });
+
+  it('searches users and posts safely and reports follow state', async () => {
+    const alice = await signup('alice.search');
+    const bob = await signup('bob.team');
+
+    await request(app).put(`/api/users/${bob.response.body.data.user._id}/follow`).set('Authorization', `Bearer ${alice.token}`);
+
+    const people = await request(app).get('/api/search/users?q=bob&limit=10').set('Authorization', `Bearer ${alice.token}`);
+    expect(people.status).toBe(200);
+    expect(people.body.data.users).toHaveLength(1);
+    expect(people.body.data.users[0].following).toBe(true);
+
+    const special = await request(app).get('/api/search/users?q=%5B.*%5D&limit=10');
+    expect(special.status).toBe(200);
+
+    await request(app).post('/api/posts').set('Authorization', `Bearer ${bob.token}`).field('text', 'A searchable [special] post');
+    const posts = await request(app).get('/api/search/posts?q=special&limit=10');
+    expect(posts.status).toBe(200);
+    expect(posts.body.data.posts).toHaveLength(1);
+
+    const empty = await request(app).get('/api/search/posts?q=not-present-anywhere&limit=10');
+    expect(empty.status).toBe(200);
+    expect(empty.body.data.posts).toHaveLength(0);
+
+    const missing = await request(app).get('/api/search/users?q=&limit=10');
+    expect(missing.status).toBe(400);
+  });
 });

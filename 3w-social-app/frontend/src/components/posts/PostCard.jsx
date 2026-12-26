@@ -66,9 +66,11 @@ export default function PostCard({ post, onNotify }) {
   return <>
     <Card variant="outlined" sx={{ borderRadius: '16px', borderColor: 'divider', bgcolor: 'background.paper', px: { xs: '14px', sm: '16px' }, py: '14px', mb: '10px', boxShadow: 'none' }}>
       <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-        <UserAvatar username={post.username} size={42}/>
+        <Box role="button" tabIndex={0} aria-label={`View ${post.username}'s profile`} onClick={() => navigate(`/profile/${post.authorId}`)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') navigate(`/profile/${post.authorId}`); }} sx={{ cursor: 'pointer', borderRadius: '50%' }}>
+          <UserAvatar username={post.username} avatarUrl={post.authorAvatarUrl} size={42}/>
+        </Box>
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-          <Typography sx={{ fontSize: '15px', lineHeight: 1.25, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{post.username}</Typography>
+          <Typography component="button" onClick={() => navigate(`/profile/${post.authorId}`)} sx={{ border: 0, p: 0, background: 'none', textAlign: 'left', cursor: 'pointer', fontSize: '15px', lineHeight: 1.25, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'text.primary' }}>{post.username}</Typography>
           <Typography sx={{ mt: '2px', fontSize: '12px', lineHeight: 1.2, color: 'text.secondary' }}>{relativeTime(post.createdAt)}</Typography>
         </Box>
         {!isOwnPost && <Button variant="outlined" size="small" onClick={handleFollow} disabled={followMutation.isPending} sx={{ height: '32px', minWidth: '82px', px: '10px', borderRadius: '16px', fontSize: '12px', flex: '0 0 auto' }}>{post.followingByMe ? 'Following' : 'Follow'}</Button>}
