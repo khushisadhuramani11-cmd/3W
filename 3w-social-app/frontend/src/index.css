@@ -1,0 +1,21 @@
+:root {
+  font-family: Inter, system-ui, -apple-system, Segoe UI, sans-serif;
+  color: #F1F5F9;
+  background: #0D1220;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* { box-sizing: border-box; }
+html { min-height: 100%; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, input, textarea { font: inherit; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, [role='button']:focus-visible { outline: 3px solid rgba(22, 135, 255, 0.42); outline-offset: 2px; }
+img { max-width: 100%; }
+#root { min-height: 100vh; }
+
+::selection { background: rgba(22, 135, 255, 0.35); }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #343B49; border-radius: 99px; }

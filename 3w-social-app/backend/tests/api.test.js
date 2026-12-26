@@ -1,0 +1,104 @@
+process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET = 'test-secret-that-is-long-enough';
+process.env.JWT_EXPIRES_IN = '1d';
+
+const mongoose = require('mongoose');
+const { MongoMemoryServer } = require('mongodb-memory-server');
+const request = require('supertest');
+
+let mongod;
+let app;
+
+beforeAll(async () => {
+  mongod = await MongoMemoryServer.create();
+  await mongoose.connect(mongod.getUri());
+  app = require('../src/app');
+});
+
+afterAll(async () => {
+  await mongoose.disconnect();
+  if (mongod) await mongod.stop();
+});
+
+beforeEach(async () => {
+  await mongoose.connection.db.dropDatabase();
+});
+
+async function signup(name) {
+  const response = await request(app).post('/api/auth/signup').send({ username: name, email: `${name}@example.com`, password: 'Password123!', confirmPassword: 'Password123!' });
+  return { response, token: response.body.data?.token };
+}
+
+describe('authentication and posts', () => {
+  it('signs up, rejects duplicates, logs in, and protects endpoints', async () => {
+    const first = await signup('alice');
+    expect(first.response.status).toBe(201);
+    expect(first.response.body.data.user.passwordHash).toBeUndefined();
+
+    const duplicateEmail = await request(app).post('/api/auth/signup').send({ username: 'bob', email: 'alice@example.com', password: 'Password123!', confirmPassword: 'Password123!' });
+    expect(duplicateEmail.status).toBe(409);
+
+    const duplicateName = await request(app).post('/api/auth/signup').send({ username: 'alice', email: 'bob@example.com', password: 'Password123!', confirmPassword: 'Password123!' });
+    expect(duplicateName.status).toBe(409);
+
+    const login = await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: 'Password123!' });
+    expect(login.status).toBe(200);
+
+    const badLogin = await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: 'wrongpassword' });
+    expect(badLogin.status).toBe(401);
+
+    const protectedPost = await request(app).post('/api/posts').send({ text: 'hello' });
+    expect(protectedPost.status).toBe(401);
+  });
+
+  it('creates text posts, likes once, unlikes, comments, and paginates', async () => {
+    const alice = await signup('alice');
+    const bob = await signup('bob');
+
+    const created = await request(app).post('/api/posts').set('Authorization', `Bearer ${alice.token}`).field('text', 'Hello from Alice');
+    expect(created.status).toBe(201);
+    const postId = created.body.data.post._id;
+
+    const publicFeed = await request(app).get('/api/posts?sort=latest&limit=10');
+    expect(publicFeed.status).toBe(200);
+    expect(publicFeed.body.data.posts).toHaveLength(1);
+
+    const like1 = await request(app).put(`/api/posts/${postId}/like`).set('Authorization', `Bearer ${bob.token}`);
+    const like2 = await request(app).put(`/api/posts/${postId}/like`).set('Authorization', `Bearer ${bob.token}`);
+    expect(like1.body.data.likesCount).toBe(1);
+    expect(like2.body.data.likesCount).toBe(1);
+
+    const unlike = await request(app).delete(`/api/posts/${postId}/like`).set('Authorization', `Bearer ${bob.token}`);
+    expect(unlike.body.data.likesCount).toBe(0);
+
+    const badComment = await request(app).post(`/api/posts/${postId}/comments`).set('Authorization', `Bearer ${bob.token}`).send({ text: ' ' });
+    expect(badComment.status).toBe(400);
+
+    const comment = await request(app).post(`/api/posts/${postId}/comments`).set('Authorization', `Bearer ${bob.token}`).send({ text: 'Great post!' });
+    expect(comment.status).toBe(201);
+    expect(comment.body.data.commentsCount).toBe(1);
+
+    const comments = await request(app).get(`/api/posts/${postId}/comments`);
+    expect(comments.body.data.comments[0].username).toBe('bob');
+
+    const likes = await request(app).put(`/api/posts/${postId}/like`).set('Authorization', `Bearer ${alice.token}`);
+    expect(likes.body.data.likesCount).toBe(1);
+  });
+
+  it('provides stable cursor pagination with end-of-feed handling', async () => {
+    const alice = await signup('alice');
+    for (let i = 0; i < 15; i++) {
+      await request(app).post('/api/posts').set('Authorization', `Bearer ${alice.token}`).field('text', `Post ${i}`);
+    }
+    const first = await request(app).get('/api/posts?sort=latest&limit=10');
+    expect(first.body.data.posts).toHaveLength(10);
+    expect(first.body.data.hasMore).toBe(true);
+
+    const second = await request(app).get(`/api/posts?sort=latest&limit=10&cursor=${encodeURIComponent(first.body.data.nextCursor)}`);
+    expect(second.body.data.posts).toHaveLength(5);
+    expect(second.body.data.hasMore).toBe(false);
+
+    const ids = [...first.body.data.posts, ...second.body.data.posts].map((p) => p._id);
+    expect(new Set(ids).size).toBe(15);
+  });
+});
